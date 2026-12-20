@@ -10,6 +10,9 @@
     "build": "vite build web --outDir ../dist --emptyOutDir",
     "start": "tsx server/server.ts",
     "demo": "npm run build && npm run start",
+    "e2e:passkey": "node scripts/e2e-passkey.mjs",
+    "contract:test": "cargo test",
+    "contract:build": "stellar contract build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
@@ -21,6 +24,7 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "playwright-core": "^1.66.1",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2",
     "vite": "^8.4.4",

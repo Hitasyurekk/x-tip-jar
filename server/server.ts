@@ -27,10 +27,14 @@ const cfg: AppConfig = {
   contractId: CONTRACT_ID,
   tokens: buildTokens(NETWORK, env.USDC_ISSUER || undefined),
   explorerTxUrl: env.EXPLORER_TX_URL ?? "https://stellar.expert/explorer/testnet/tx/",
-  passkey:
-    env.PASSKEY_ACCOUNT_WASM_HASH && env.PASSKEY_WEBAUTHN_VERIFIER && env.SPONSOR_SECRET
-      ? { accountWasmHash: env.PASSKEY_ACCOUNT_WASM_HASH, webauthnVerifier: env.PASSKEY_WEBAUTHN_VERIFIER, relayerUrl: `${PUBLIC_URL}/api/relay` }
-      : null,
+  // Passkey wallets need a fee sponsor. Defaults are the public testnet smart-account-kit deployments.
+  passkey: env.SPONSOR_SECRET
+    ? {
+        accountWasmHash: env.PASSKEY_ACCOUNT_WASM_HASH ?? "c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1",
+        webauthnVerifier: env.PASSKEY_WEBAUTHN_VERIFIER ?? "CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F",
+        relayerUrl: `${PUBLIC_URL}/api/relay`,
+      }
+    : null,
 };
 const rpcServer = makeServer(cfg);
 
@@ -135,6 +139,6 @@ createServer((req, res) => {
 }).listen(PORT, () => {
   console.log(`X Tip Jar on ${PUBLIC_URL}`);
   console.log(`  contract ${cfg.contractId} @ ${cfg.rpcUrl}`);
-  console.log(`  tokens   ${cfg.tokens.map((t) => t.symbol).join(", ")} | passkey ${cfg.passkey ? "on" : "off (not configured)"}`);
+  console.log(`  tokens   ${cfg.tokens.map((t) => t.symbol).join(", ")} | passkey ${cfg.passkey ? "on" : "off (set SPONSOR_SECRET to enable)"}`);
   console.log(`  try      ${PUBLIC_URL}/c/demo_streamer   and   ${PUBLIC_URL}/overlay/demo_streamer?replay=2000`);
 });
