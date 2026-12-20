@@ -12,6 +12,9 @@ pub const BPS_TOTAL: u32 = 10_000;
 pub const MAX_MESSAGE_LEN: u32 = 140;
 pub const MAX_HANDLE_LEN: u32 = 15; // X handles are 1..=15 chars
 pub const MAX_SPLITS: u32 = 10;
+/// Persistent entries live ~30 days after each write/tip (17280 ledgers per day).
+pub const TTL_THRESHOLD: u32 = 15 * 17_280;
+pub const TTL_EXTEND_TO: u32 = 30 * 17_280;
 
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
@@ -145,6 +148,9 @@ impl TipJar {
             tip_count: 0,
         };
         env.storage().persistent().set(&key, &creator);
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
         Ok(())
     }
 
@@ -190,9 +196,11 @@ impl TipJar {
             creator.raised += amount;
         }
         creator.tip_count += 1;
+        let key = DataKey::Creator(handle.clone());
+        env.storage().persistent().set(&key, &creator);
         env.storage()
             .persistent()
-            .set(&DataKey::Creator(handle.clone()), &creator);
+            .extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
 
         Tip {
             handle,

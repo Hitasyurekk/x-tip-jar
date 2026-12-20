@@ -2,8 +2,9 @@
 extern crate std;
 
 use super::*;
+use soroban_sdk::testutils::storage::Persistent as _;
 use soroban_sdk::{
-    testutils::{Address as _, Events, MockAuth, MockAuthInvoke},
+    testutils::{Address as _, Events, Ledger, MockAuth, MockAuthInvoke},
     token::{StellarAssetClient, TokenClient},
     vec, Env, IntoVal,
 };
@@ -220,4 +221,19 @@ fn goal_progress_caps_and_ignores_other_tokens() {
     c.jar.tip(&c.tipper, &h, &t2, &50, &s(&c.env, ""));
     let info = c.jar.get_creator(&h);
     assert_eq!((info.raised, info.tip_count), (300, 2));
+}
+
+#[test]
+fn creator_storage_ttl_is_extended_on_register_and_tip() {
+    let c = setup();
+    let h = s(&c.env, "ttl");
+    c.jar.register(&c.owner, &h, &0, &c.token, &Vec::new(&c.env));
+    let key = DataKey::Creator(h.clone());
+    let ttl = |c: &Ctx| c.env.as_contract(&c.jar.address, || c.env.storage().persistent().get_ttl(&key));
+    assert_eq!(ttl(&c), TTL_EXTEND_TO);
+    // age the entry below the threshold, a tip must bump it back
+    c.env.ledger().with_mut(|l| l.sequence_number += TTL_EXTEND_TO - TTL_THRESHOLD + 10);
+    assert!(ttl(&c) < TTL_THRESHOLD);
+    c.jar.tip(&c.tipper, &h, &c.token, &1, &s(&c.env, ""));
+    assert_eq!(ttl(&c), TTL_EXTEND_TO);
 }
