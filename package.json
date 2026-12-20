@@ -1,0 +1,33 @@
+{
+  "name": "x-tip-jar",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "build": "vite build web --outDir ../dist --emptyOutDir",
+    "start": "tsx server/server.ts",
+    "demo": "npm run build && npm run start",
+    "e2e:passkey": "node scripts/e2e-passkey.mjs",
+    "contract:test": "cargo test",
+    "contract:build": "stellar contract build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@creit.tech/stellar-wallets-kit": "^2.8.0",
+    "@resvg/resvg-js": "^2.6.2",
+    "@stellar/stellar-sdk": "^17.5.0",
+    "smart-account-kit": "^0.11.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "playwright-core": "^1.66.1",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}
