@@ -39,7 +39,7 @@ The defaults point at the contract deployed for this entry, so no env vars are r
 | `STELLAR_RPC_URL` | `https://soroban-testnet.stellar.org` | Soroban RPC |
 | `STELLAR_NETWORK_PASSPHRASE` | testnet | |
 | `CONTRACT_ID` | the contract below | tip jar contract |
-| `USDC_ISSUER` | unset | set to Circle's testnet issuer `GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5` to add USDC to the token list. Its SAC already exists on testnet. Recipient needs a USDC trustline, tipper needs USDC. **USDC tipping is untested** |
+| `USDC_ISSUER` | unset | set to Circle's testnet issuer `GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5` to add USDC to the token list. Its SAC already exists on testnet. Recipient needs a USDC trustline, tipper needs USDC. A real USDC tip was made through the contract (see Evidence). Not tested through the web UI |
 | `SPONSOR_SECRET` | unset | testnet secret key of a funded account that pays fees for passkey wallets. Setting it turns the passkey button on. Keep it in your shell, never in git |
 
 Other commands: `npm test` (vitest), `npm run typecheck`, `cargo test` (contract), `npm run contract:build`, `npm run e2e:passkey` (needs a running server with `SPONSOR_SECRET`, uses Chrome via playwright-core), `scripts/deploy.sh` (the exact deploy + register + tip steps).
@@ -64,6 +64,7 @@ stellar contract invoke --id $CONTRACT_ID --source me --network testnet -- regis
 - Tip 5 XLM "gm from Stellar testnet!": `7133b46133492b014f1d48d49506378f64a7b06fa7e396d0b4619a92bf3622d5`
 - Tip 12 XLM "keep streaming, legend": `903810cb8397c1e33ceb62c6f38ef0bfdf8ed9ff8ac50b9fda5cfd128d8b6266`
 - Tip 2 XLM **from a passkey smart wallet** (no wallet app, fees sponsored by the relay): `94c9c388dc59431eb8ef7a063ee0ec2c9de59b777154736a3dc684bc456e214a`
+- Tip 3 **USDC** (Circle testnet issuer `GBBD47IF...FLA5`, SAC `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA`), obtained by a path payment from XLM on the testnet SDEX, paid to the streamer's USDC trustline: `5776becd1bad603ea7faaf5a15032fd4529a96d58e829fd01971813443080789` (confirmed successful on Horizon, ledger 6364015)
 
 All links: `https://stellar.expert/explorer/testnet/tx/<hash>`.
 
@@ -88,7 +89,7 @@ Passkey flow: the viewer taps "No wallet? Use a passkey", the browser creates a 
 
 - **Not verified with a real wallet extension**: the Stellar Wallets Kit path (Freighter/Varial etc.) is implemented and typechecks, but I could not sign with a real extension in the build environment. The contract side of the same flow was verified by CLI transactions (hashes above).
 - **Not verified on x.com**: the card tags and PNG are served and checked locally, but unfurling on X needs a public https `PUBLIC_URL` and X's card cache/validation, which I did not do. The PNG card uses system fonts (Arial); on a Linux host without fonts the text may not render.
-- **USDC** is wired (token list, SAC exists) but no USDC tip was made. The passkey wallet is funded with XLM only.
+- **USDC**: a real Circle testnet USDC tip succeeded through the contract (CLI, hash in Evidence), but it was not done through the web UI, and the passkey wallet is funded with XLM only.
 - **Passkey path is testnet-only and unaudited**: smart-account-kit and the OpenZeppelin contracts carry an "unaudited" warning. Passkey is tied to the site origin (`localhost` in the demo); a different host creates a different wallet. Friendbot funding is testnet only. The relay has an operation/argument allowlist and a simple per-IP limit, nothing stronger.
 - **Overlay** starts at the current ledger (only new tips alert). It polls every 3 s, shows alerts one at a time, and de-duplicates by event id. It does not persist across reloads, and events older than the RPC retention window (about 1 to 7 days) cannot be replayed.
 - **Goal progress** counts only tips in the creator's goal token. Other tokens are paid out but not counted.
