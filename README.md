@@ -18,6 +18,18 @@ Streamers who go live on X and want tips without a platform taking a cut, and vi
 | OBS overlay `/overlay/:handle`, transparent, polls Soroban RPC `getEvents` | works against the real testnet events; shows a red "Overlay offline" banner when RPC fails |
 | Passkey path (smart-account-kit, OpenZeppelin smart account, WebAuthn) | works end to end on testnet, tested with Chrome's virtual authenticator (real tx below) |
 
+## Live demo
+
+Render URL: _not deployed yet, placeholder: `https://x-tip-jar.onrender.com`_ (replace once deployed).
+
+Deploy on Render (free plan, Node web service) with the included `render.yaml`:
+
+1. Render dashboard -> New -> Blueprint -> pick this GitHub repo.
+2. Set `PUBLIC_URL` to the service URL (`https://<name>.onrender.com`). `USDC_ISSUER` and `TRUST_PROXY` are prefilled; `SPONSOR_SECRET` is optional (testnet key; passkey stays off without it).
+3. Redeploy so `og:image` URLs use the real host.
+
+The free tier sleeps after about 15 minutes idle, so the first request (including X's card fetch) can take 30-60 s; open the page once before tweeting.
+
 ## How to run
 
 Requirements: Node >= 22.12. (Rust + Stellar CLI only if you want to rebuild or redeploy the contract.)
@@ -40,6 +52,7 @@ The defaults point at the contract deployed for this entry, so no env vars are r
 | `STELLAR_NETWORK_PASSPHRASE` | testnet | |
 | `CONTRACT_ID` | the contract below | tip jar contract |
 | `USDC_ISSUER` | unset | set to Circle's testnet issuer `GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5` to add USDC to the token list. Its SAC already exists on testnet. Recipient needs a USDC trustline, tipper needs USDC. A real USDC tip was made through the contract (see Evidence). Not tested through the web UI |
+| `TRUST_PROXY` | unset | set `1` behind a trusted proxy (Render) so the relay rate limit uses the first `X-Forwarded-For` hop instead of the proxy's socket address. Leave unset otherwise: the header is client controlled |
 | `SPONSOR_SECRET` | unset | testnet secret key of a funded account that pays fees for passkey wallets. Setting it turns the passkey button on. Keep it in your shell, never in git |
 
 Other commands: `npm test` (vitest), `npm run typecheck`, `cargo test` (contract), `npm run contract:build`, `npm run e2e:passkey` (needs a running server with `SPONSOR_SECRET`, uses Chrome via playwright-core), `scripts/deploy.sh` (the exact deploy + register + tip steps).
@@ -83,12 +96,12 @@ scripts/             deploy.sh, e2e-passkey.mjs
 
 Event contract between Rust and overlay: topics `[Symbol("tip"), String(handle)]`, data map `{amount: i128, from: Address, message: String, token: Address}`. The overlay filters on contract id plus both topics.
 
-Passkey flow: the viewer taps "No wallet? Use a passkey", the browser creates a WebAuthn passkey, smart-account-kit deploys an OpenZeppelin smart account controlled by it (account WASM `c514d35e...`, public testnet WebAuthn verifier `CC7EKIHQ...`), Friendbot funds it, and each tip is a call `tip(from = smart account, ...)` signed with the passkey. Fees are paid by our relay (`server/relay.ts`). It forwards only two kinds of operation: deploying that smart account WASM, and `tip` on our contract where `from` must be a contract (smart account) address and `token` must be in the configured token list. Entries with source-account credentials are refused (otherwise the sponsor, being the tx source, would authorise a tip from its own account), requests are limited to 10 per minute per socket IP (in memory, single process, does not read `X-Forwarded-For`). This bounds what the sponsor key can be made to do: pay fees for those two operations. It can still be drained by many fee-only requests from many IPs, so use a small testnet sponsor balance.
+Passkey flow: the viewer taps "No wallet? Use a passkey", the browser creates a WebAuthn passkey, smart-account-kit deploys an OpenZeppelin smart account controlled by it (account WASM `c514d35e...`, public testnet WebAuthn verifier `CC7EKIHQ...`), Friendbot funds it, and each tip is a call `tip(from = smart account, ...)` signed with the passkey. Fees are paid by our relay (`server/relay.ts`). It forwards only two kinds of operation: deploying that smart account WASM, and `tip` on our contract where `from` must be a contract (smart account) address and `token` must be in the configured token list. Entries with source-account credentials are refused (otherwise the sponsor, being the tx source, would authorise a tip from its own account), requests are limited to 10 per minute per IP (socket address by default; first `X-Forwarded-For` hop only with `TRUST_PROXY=1`; in memory, single process). This bounds what the sponsor key can be made to do: pay fees for those two operations. It can still be drained by many fee-only requests from many IPs, so use a small testnet sponsor balance.
 
 ## Status / not done
 
 - **Not verified with a real wallet extension**: the Stellar Wallets Kit path (Freighter/Varial etc.) is implemented and typechecks, but I could not sign with a real extension in the build environment. The contract side of the same flow was verified by CLI transactions (hashes above).
-- **Not verified on x.com**: the card tags and PNG are served and checked locally, but unfurling on X needs a public https `PUBLIC_URL` and X's card cache/validation, which I did not do. The PNG card uses system fonts (Arial); on a Linux host without fonts the text may not render.
+- **X card partly verified**: via a cloudflared quick tunnel X showed the card title and description, but not the image, because that tunnel adds an `X-Robots-Tag: none` header (our server sends none, `/robots.txt` allows all). Image unfurl is **pending verification on the Render deployment**. The PNG now uses a bundled OFL font (Lato, `server/fonts/`), so it renders without system fonts.
 - **USDC**: a real Circle testnet USDC tip succeeded through the contract (CLI, hash in Evidence), but it was not done through the web UI, and the passkey wallet is funded with XLM only.
 - **Passkey path is testnet-only and unaudited**: smart-account-kit and the OpenZeppelin contracts carry an "unaudited" warning. Passkey is tied to the site origin (`localhost` in the demo); a different host creates a different wallet. Friendbot funding is testnet only. The relay has an operation/argument allowlist and a simple per-IP limit, nothing stronger.
 - **Overlay** starts at the current ledger (only new tips alert). It polls every 3 s, shows alerts one at a time, and de-duplicates by event id. It does not persist across reloads, and events older than the RPC retention window (about 1 to 7 days) cannot be replayed.

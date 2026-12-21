@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Address, Contract, Keypair, nativeToScVal, Operation, xdr } from "@stellar/stellar-sdk";
-import { hasSourceAccountAuth, isAllowedHostFunction, rateLimited } from "./relay.ts";
+import { clientIp, hasSourceAccountAuth, isAllowedHostFunction, rateLimited } from "./relay.ts";
 import type { AppConfig } from "../web/src/lib/config.ts";
 
 const JAR = Address.contract(new Uint8Array(32).fill(1)).toString();
@@ -90,5 +90,17 @@ describe("auth entries and rate limit", () => {
     expect(rateLimited("1.2.3.4", t0 + 20)).toBe(true);
     expect(rateLimited("5.6.7.8", t0 + 20)).toBe(false);
     expect(rateLimited("1.2.3.4", t0 + 61_000)).toBe(false);
+  });
+});
+
+describe("client ip for the rate limit", () => {
+  const req = { headers: { "x-forwarded-for": "9.9.9.9, 10.0.0.1" }, socket: { remoteAddress: "10.0.0.1" } } as never;
+  it("uses the socket address by default and ignores X-Forwarded-For", () => {
+    expect(clientIp(req, {})).toBe("10.0.0.1");
+    expect(clientIp(req, { TRUST_PROXY: "0" })).toBe("10.0.0.1");
+  });
+  it("uses the first X-Forwarded-For hop when TRUST_PROXY=1, falling back to the socket", () => {
+    expect(clientIp(req, { TRUST_PROXY: "1" })).toBe("9.9.9.9");
+    expect(clientIp({ headers: {}, socket: { remoteAddress: "10.0.0.1" } } as never, { TRUST_PROXY: "1" })).toBe("10.0.0.1");
   });
 });

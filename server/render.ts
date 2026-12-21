@@ -1,3 +1,5 @@
+import { fileURLToPath } from "node:url";
+import { Resvg } from "@resvg/resvg-js";
 import { escapeHtml, formatAmount } from "../web/src/lib/format.ts";
 import type { AppConfig } from "../web/src/lib/config.ts";
 import type { Creator } from "../web/src/lib/chain.ts";
@@ -74,11 +76,22 @@ export function ogSvg(handle: string, subtitle: string, percent: number): string
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
   <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0f2a4f"/><stop offset="1" stop-color="#0b6f63"/></linearGradient></defs>
   <rect width="1200" height="630" fill="url(#g)"/>
-  <text x="80" y="150" font-family="Arial, Helvetica, sans-serif" font-size="40" fill="#9be8d6">X Tip Jar on Stellar</text>
-  <text x="80" y="300" font-family="Arial, Helvetica, sans-serif" font-size="96" font-weight="700" fill="#ffffff">Tip @${e(handle)}</text>
-  <text x="80" y="380" font-family="Arial, Helvetica, sans-serif" font-size="38" fill="#d6e4ff">${e(subtitle)}</text>
+  <text x="80" y="150" font-family="Lato" font-size="40" fill="#9be8d6">X Tip Jar on Stellar</text>
+  <text x="80" y="300" font-family="Lato" font-size="96" font-weight="700" fill="#ffffff">Tip @${e(handle)}</text>
+  <text x="80" y="380" font-family="Lato" font-size="38" fill="#d6e4ff">${e(subtitle)}</text>
   <rect x="80" y="470" width="1040" height="28" rx="14" fill="#0b1020" opacity="0.6"/>
   <rect x="80" y="470" width="${bar}" height="28" rx="14" fill="#00d4aa"/>
-  <text x="80" y="560" font-family="Arial, Helvetica, sans-serif" font-size="30" fill="#9be8d6">USDC / XLM - no platform fee - settles in seconds</text>
+  <text x="80" y="560" font-family="Lato" font-size="30" fill="#9be8d6">USDC / XLM - no platform fee - settles in seconds</text>
 </svg>`;
+}
+
+export const ROBOTS_TXT = "User-agent: *\nAllow: /\n";
+
+// Bundled OFL font (server/fonts/OFL.txt) so the card renders the same on any host, with no system fonts.
+const FONT_FILES = ["Lato-Regular.ttf", "Lato-Bold.ttf"].map((f) => fileURLToPath(new URL(`./fonts/${f}`, import.meta.url)));
+
+export function ogPng(handle: string, subtitle: string, percent: number): Buffer {
+  const svg = ogSvg(handle, subtitle, percent);
+  const resvg = new Resvg(svg, { font: { loadSystemFonts: false, fontFiles: FONT_FILES, defaultFontFamily: "Lato" } });
+  return Buffer.from(resvg.render().asPng());
 }

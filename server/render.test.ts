@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardInfo, cfgScript, goalPercent, injectHtml, metaTags, ogSvg } from "./render.ts";
+import { cardInfo, cfgScript, goalPercent, injectHtml, metaTags, ogPng, ogSvg, ROBOTS_TXT } from "./render.ts";
 import type { AppConfig } from "../web/src/lib/config.ts";
 import type { Creator } from "../web/src/lib/chain.ts";
 
@@ -32,5 +32,16 @@ describe("server render", () => {
   });
   it("escapes handle in the og svg", () => {
     expect(ogSvg("<b>", "s", 50)).not.toContain("<b>");
+  });
+  it("renders a PNG with the bundled font and no system fonts", () => {
+    const a = ogPng("alice", "Goal 1 / 10 XLM", 10);
+    expect([...a.subarray(0, 8)]).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    expect(a.length).toBeGreaterThan(5000);
+    expect(ogPng("bob_the_streamer", "Goal 1 / 10 XLM", 10).equals(a)).toBe(false); // text is actually drawn
+  });
+  it("allows all crawlers in robots.txt", () => {
+    expect(ROBOTS_TXT).toContain("User-agent: *");
+    expect(ROBOTS_TXT).toContain("Allow: /");
+    expect(ROBOTS_TXT).not.toContain("Disallow: /");
   });
 });

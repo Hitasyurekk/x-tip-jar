@@ -4,11 +4,10 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { readFile, stat } from "node:fs/promises";
 import { extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { Resvg } from "@resvg/resvg-js";
 import { buildTokens, makeServer, readCreator, type Creator } from "../web/src/lib/chain.ts";
 import type { AppConfig } from "../web/src/lib/config.ts";
 import { normalizeHandle, formatAmount } from "../web/src/lib/format.ts";
-import { cardInfo, goalPercent, injectHtml, metaTags, ogSvg } from "./render.ts";
+import { cardInfo, goalPercent, injectHtml, metaTags, ogPng, ROBOTS_TXT } from "./render.ts";
 import { handleRelay } from "./relay.ts";
 
 const root = resolve(fileURLToPath(import.meta.url), "../..");
@@ -94,15 +93,15 @@ async function ogImage(res: ServerResponse, handle: string) {
     pct = goalPercent(c);
     subtitle = `Goal ${formatAmount(c.raised)} / ${formatAmount(c.goal)} ${cfg.tokens[0].symbol}`;
   }
-  const svg = ogSvg(handle === "default" ? "your favourite streamer" : handle, subtitle, pct);
-  const png = new Resvg(svg, { font: { loadSystemFonts: true, defaultFontFamily: "Arial" } }).render().asPng();
-  send(res, 200, "image/png", Buffer.from(png), { "cache-control": "public, max-age=60" });
+  const png = ogPng(handle === "default" ? "your favourite streamer" : handle, subtitle, pct);
+  send(res, 200, "image/png", png, { "cache-control": "public, max-age=60" });
 }
 
 async function handle(req: IncomingMessage, res: ServerResponse) {
   const url = new URL(req.url ?? "/", PUBLIC_URL);
   const p = url.pathname;
 
+  if (p === "/robots.txt") return send(res, 200, "text/plain; charset=utf-8", ROBOTS_TXT);
   if (p === "/healthz") return send(res, 200, "text/plain", "ok");
   if (p === "/api/relay") return handleRelay(req, res, cfg, env);
 
@@ -136,7 +135,7 @@ createServer((req, res) => {
     if (!res.headersSent) send(res, 500, "text/plain", "internal error");
     else res.end();
   });
-}).listen(PORT, () => {
+}).listen(PORT, "0.0.0.0", () => {
   console.log(`X Tip Jar on ${PUBLIC_URL}`);
   console.log(`  contract ${cfg.contractId} @ ${cfg.rpcUrl}`);
   console.log(`  tokens   ${cfg.tokens.map((t) => t.symbol).join(", ")} | passkey ${cfg.passkey ? "on" : "off (set SPONSOR_SECRET to enable)"}`);

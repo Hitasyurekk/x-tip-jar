@@ -1,0 +1,20 @@
+# Render Blueprint: Dashboard -> New -> Blueprint -> pick this repo.
+services:
+  - type: web
+    name: x-tip-jar
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm run start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: PUBLIC_URL          # set to your https://<name>.onrender.com URL after the first deploy, then redeploy
+        sync: false
+      - key: USDC_ISSUER
+        value: GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5
+      - key: TRUST_PROXY         # behind Render's proxy: use X-Forwarded-For for the relay rate limit
+        value: "1"
+      - key: SPONSOR_SECRET      # optional testnet key; passkey wallets stay off when unset
+        sync: false

@@ -40,6 +40,20 @@ export function hasSourceAccountAuth(auth: xdr.SorobanAuthorizationEntry[]): boo
   return auth.some((e) => e.credentials.type === "sorobanCredentialsSourceAccount");
 }
 
+/**
+ * Client IP for rate limiting. Default: the socket address. With TRUST_PROXY=1 (behind a proxy
+ * such as Render's, where every socket address is the proxy) use the first X-Forwarded-For hop.
+ * Only enable it when a trusted proxy sets the header, otherwise clients can spoof their IP.
+ */
+export function clientIp(req: Pick<IncomingMessage, "headers" | "socket">, env: NodeJS.ProcessEnv): string {
+  if (env.TRUST_PROXY === "1") {
+    const xff = req.headers["x-forwarded-for"];
+    const first = (Array.isArray(xff) ? xff[0] : xff)?.split(",")[0]?.trim();
+    if (first) return first;
+  }
+  return req.socket.remoteAddress ?? "unknown";
+}
+
 const RATE_LIMIT = 10; // relayed requests per IP per window
 const RATE_WINDOW_MS = 60_000;
 const hits = new Map<string, number[]>();
@@ -80,8 +94,7 @@ export async function handleRelay(req: IncomingMessage, res: ServerResponse, cfg
   if (req.method !== "POST") return reply(res, 405, { success: false, error: "POST only" });
   if (!env.SPONSOR_SECRET || !cfg.passkey) return reply(res, 503, { success: false, error: "relay not configured" });
   try {
-    // socket address only: X-Forwarded-For is client controlled, so it is not trusted here
-    if (rateLimited(req.socket.remoteAddress ?? "unknown")) return reply(res, 429, { success: false, error: "rate limit", code: "RATE_LIMITED" });
+    if (rateLimited(clientIp(req, env))) return reply(res, 429, { success: false, error: "rate limit", code: "RATE_LIMITED" });
     const body = JSON.parse(await readBody(req)) as { func?: string; auth?: string[] };
     if (typeof body.func !== "string" || !Array.isArray(body.auth)) return reply(res, 400, { success: false, error: "expected { func, auth }" });
     const func = xdr.HostFunction.fromXDR(body.func, "base64");
