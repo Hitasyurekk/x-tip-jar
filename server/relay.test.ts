@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Address, Contract, Keypair, nativeToScVal, Operation, xdr } from "@stellar/stellar-sdk";
-import { hasSourceAccountAuth, isAllowedHostFunction, rateLimited } from "./relay.ts";
+import { clientIp, hasSourceAccountAuth, isAllowedHostFunction, rateLimited } from "./relay.ts";
 import type { AppConfig } from "../web/src/lib/config.ts";
 
 const JAR = Address.contract(new Uint8Array(32).fill(1)).toString();
@@ -90,5 +90,23 @@ describe("auth entries and rate limit", () => {
     expect(rateLimited("1.2.3.4", t0 + 20)).toBe(true);
     expect(rateLimited("5.6.7.8", t0 + 20)).toBe(false);
     expect(rateLimited("1.2.3.4", t0 + 61_000)).toBe(false);
+  });
+});
+
+describe("client ip for the rate limit", () => {
+  const mk = (xff?: string) => ({ headers: xff ? { "x-forwarded-for": xff } : {}, socket: { remoteAddress: "10.0.0.1" } }) as never;
+  it("uses the socket address by default and ignores X-Forwarded-For", () => {
+    expect(clientIp(mk("9.9.9.9"), {})).toBe("10.0.0.1");
+    expect(clientIp(mk("9.9.9.9"), { TRUST_PROXY: "0" })).toBe("10.0.0.1");
+    expect(clientIp(mk("9.9.9.9"), { TRUST_PROXY: "yes" })).toBe("10.0.0.1");
+  });
+  it("takes the Nth entry from the right and ignores spoofed left entries", () => {
+    // client sent "6.6.6.6"; the one trusted proxy appended the real peer 9.9.9.9
+    expect(clientIp(mk("6.6.6.6, 9.9.9.9"), { TRUST_PROXY: "1" })).toBe("9.9.9.9");
+    expect(clientIp(mk("6.6.6.6, 9.9.9.9, 10.1.1.1"), { TRUST_PROXY: "2" })).toBe("9.9.9.9");
+  });
+  it("falls back to the socket address when the header has too few entries", () => {
+    expect(clientIp(mk(), { TRUST_PROXY: "1" })).toBe("10.0.0.1");
+    expect(clientIp(mk("9.9.9.9"), { TRUST_PROXY: "2" })).toBe("10.0.0.1");
   });
 });

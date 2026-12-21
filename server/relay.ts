@@ -40,6 +40,21 @@ export function hasSourceAccountAuth(auth: xdr.SorobanAuthorizationEntry[]): boo
   return auth.some((e) => e.credentials.type === "sorobanCredentialsSourceAccount");
 }
 
+/**
+ * Client IP for rate limiting. Default (TRUST_PROXY unset/0): the socket address.
+ * TRUST_PROXY=N means N trusted proxy hops sit in front of us: take the Nth entry from the RIGHT
+ * of X-Forwarded-For (each proxy appends the address it saw, so left entries are client-supplied
+ * and spoofable). If the header has fewer than N entries, fall back to the socket address.
+ */
+export function clientIp(req: Pick<IncomingMessage, "headers" | "socket">, env: NodeJS.ProcessEnv): string {
+  const socketIp = req.socket.remoteAddress ?? "unknown";
+  const hops = Number.parseInt(env.TRUST_PROXY ?? "0", 10);
+  if (!Number.isInteger(hops) || hops < 1) return socketIp;
+  const xff = req.headers["x-forwarded-for"];
+  const parts = (Array.isArray(xff) ? xff.join(",") : (xff ?? "")).split(",").map((s) => s.trim()).filter(Boolean);
+  return parts.length >= hops ? parts[parts.length - hops] : socketIp;
+}
+
 const RATE_LIMIT = 10; // relayed requests per IP per window
 const RATE_WINDOW_MS = 60_000;
 const hits = new Map<string, number[]>();
@@ -80,8 +95,7 @@ export async function handleRelay(req: IncomingMessage, res: ServerResponse, cfg
   if (req.method !== "POST") return reply(res, 405, { success: false, error: "POST only" });
   if (!env.SPONSOR_SECRET || !cfg.passkey) return reply(res, 503, { success: false, error: "relay not configured" });
   try {
-    // socket address only: X-Forwarded-For is client controlled, so it is not trusted here
-    if (rateLimited(req.socket.remoteAddress ?? "unknown")) return reply(res, 429, { success: false, error: "rate limit", code: "RATE_LIMITED" });
+    if (rateLimited(clientIp(req, env))) return reply(res, 429, { success: false, error: "rate limit", code: "RATE_LIMITED" });
     const body = JSON.parse(await readBody(req)) as { func?: string; auth?: string[] };
     if (typeof body.func !== "string" || !Array.isArray(body.auth)) return reply(res, 400, { success: false, error: "expected { func, auth }" });
     const func = xdr.HostFunction.fromXDR(body.func, "base64");
