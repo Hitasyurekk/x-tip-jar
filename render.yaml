@@ -14,7 +14,7 @@ services:
         sync: false
       - key: USDC_ISSUER
         value: GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5
-      - key: TRUST_PROXY         # behind Render's proxy: use X-Forwarded-For for the relay rate limit
+      - key: TRUST_PROXY         # trusted proxy hops in front of us (assumed 1 on Render, not yet verified); relay rate limit uses X-Forwarded-For counted from the right
         value: "1"
       - key: SPONSOR_SECRET      # optional testnet key; passkey wallets stay off when unset
         sync: false

@@ -41,17 +41,18 @@ export function hasSourceAccountAuth(auth: xdr.SorobanAuthorizationEntry[]): boo
 }
 
 /**
- * Client IP for rate limiting. Default: the socket address. With TRUST_PROXY=1 (behind a proxy
- * such as Render's, where every socket address is the proxy) use the first X-Forwarded-For hop.
- * Only enable it when a trusted proxy sets the header, otherwise clients can spoof their IP.
+ * Client IP for rate limiting. Default (TRUST_PROXY unset/0): the socket address.
+ * TRUST_PROXY=N means N trusted proxy hops sit in front of us: take the Nth entry from the RIGHT
+ * of X-Forwarded-For (each proxy appends the address it saw, so left entries are client-supplied
+ * and spoofable). If the header has fewer than N entries, fall back to the socket address.
  */
 export function clientIp(req: Pick<IncomingMessage, "headers" | "socket">, env: NodeJS.ProcessEnv): string {
-  if (env.TRUST_PROXY === "1") {
-    const xff = req.headers["x-forwarded-for"];
-    const first = (Array.isArray(xff) ? xff[0] : xff)?.split(",")[0]?.trim();
-    if (first) return first;
-  }
-  return req.socket.remoteAddress ?? "unknown";
+  const socketIp = req.socket.remoteAddress ?? "unknown";
+  const hops = Number.parseInt(env.TRUST_PROXY ?? "0", 10);
+  if (!Number.isInteger(hops) || hops < 1) return socketIp;
+  const xff = req.headers["x-forwarded-for"];
+  const parts = (Array.isArray(xff) ? xff.join(",") : (xff ?? "")).split(",").map((s) => s.trim()).filter(Boolean);
+  return parts.length >= hops ? parts[parts.length - hops] : socketIp;
 }
 
 const RATE_LIMIT = 10; // relayed requests per IP per window

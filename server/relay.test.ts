@@ -94,13 +94,19 @@ describe("auth entries and rate limit", () => {
 });
 
 describe("client ip for the rate limit", () => {
-  const req = { headers: { "x-forwarded-for": "9.9.9.9, 10.0.0.1" }, socket: { remoteAddress: "10.0.0.1" } } as never;
+  const mk = (xff?: string) => ({ headers: xff ? { "x-forwarded-for": xff } : {}, socket: { remoteAddress: "10.0.0.1" } }) as never;
   it("uses the socket address by default and ignores X-Forwarded-For", () => {
-    expect(clientIp(req, {})).toBe("10.0.0.1");
-    expect(clientIp(req, { TRUST_PROXY: "0" })).toBe("10.0.0.1");
+    expect(clientIp(mk("9.9.9.9"), {})).toBe("10.0.0.1");
+    expect(clientIp(mk("9.9.9.9"), { TRUST_PROXY: "0" })).toBe("10.0.0.1");
+    expect(clientIp(mk("9.9.9.9"), { TRUST_PROXY: "yes" })).toBe("10.0.0.1");
   });
-  it("uses the first X-Forwarded-For hop when TRUST_PROXY=1, falling back to the socket", () => {
-    expect(clientIp(req, { TRUST_PROXY: "1" })).toBe("9.9.9.9");
-    expect(clientIp({ headers: {}, socket: { remoteAddress: "10.0.0.1" } } as never, { TRUST_PROXY: "1" })).toBe("10.0.0.1");
+  it("takes the Nth entry from the right and ignores spoofed left entries", () => {
+    // client sent "6.6.6.6"; the one trusted proxy appended the real peer 9.9.9.9
+    expect(clientIp(mk("6.6.6.6, 9.9.9.9"), { TRUST_PROXY: "1" })).toBe("9.9.9.9");
+    expect(clientIp(mk("6.6.6.6, 9.9.9.9, 10.1.1.1"), { TRUST_PROXY: "2" })).toBe("9.9.9.9");
+  });
+  it("falls back to the socket address when the header has too few entries", () => {
+    expect(clientIp(mk(), { TRUST_PROXY: "1" })).toBe("10.0.0.1");
+    expect(clientIp(mk("9.9.9.9"), { TRUST_PROXY: "2" })).toBe("10.0.0.1");
   });
 });
